@@ -30,10 +30,7 @@ jobs:
           cp -r lib app/lib
           cp pubspec.yaml app/pubspec.yaml
           cp android_overrides/MainActivity.kt "$(find app/android -name MainActivity.kt | head -1)"
-          F="$(ls app/android/app/build.gradle.kts app/android/app/build.gradle 2>/dev/null | head -1)"
-          sed -i 's/flutter\.minSdkVersion/29/' "$F"
-          sed -i 's/flutter\.ndkVersion/"27.0.12077973"/' "$F"
-          printf '\ndependencies {\n    implementation("com.tom-roush:pdfbox-android:2.0.27.0")\n}\n' >> "$F"
+          python3 tools/patch_gradle.py app
 
       - name: Build APK
         run: |
