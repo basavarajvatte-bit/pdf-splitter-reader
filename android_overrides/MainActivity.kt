@@ -14,6 +14,7 @@ import android.provider.OpenableColumns
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -82,15 +83,29 @@ class MainActivity : FlutterActivity() {
                         ui.post { result.error("COPY", e.message, null) }
                     }
                 }
+                "pageCount" -> {
+                    // Counts pages with PDFBox (more forgiving than the viewer on odd files).
+                    val path = call.argument<String>("path")!!
+                    val uri = call.argument<String>("uri")
+                    worker.execute {
+                        try {
+                            val n = loadPdf(path, uri).use { it.numberOfPages }
+                            ui.post { result.success(n) }
+                        } catch (e: Throwable) {
+                            ui.post { result.error("COUNT", friendly(e), null) }
+                        }
+                    }
+                }
                 "split" -> {
                     val path = call.argument<String>("path")!!
+                    val uri = call.argument<String>("uri")
                     val base = call.argument<String>("base")!!
                     val folder = call.argument<String>("folder")
                     @Suppress("UNCHECKED_CAST")
                     val ranges = (call.argument<List<List<Int>>>("ranges")!!)
                     worker.execute {
                         try {
-                            val res = doSplit(path, base, ranges, folder)
+                            val res = doSplit(path, uri, base, ranges, folder)
                             ui.post { result.success(res) }
                         } catch (e: Throwable) {
                             ui.post { result.error("SPLIT", friendly(e), null) }
@@ -202,11 +217,28 @@ class MainActivity : FlutterActivity() {
         return Pair(contentResolver.openOutputStream(uri)!!, uri)
     }
 
-    private fun doSplit(path: String, base: String, ranges: List<List<Int>>, folder: String?): Map<String, Any> {
+    // Opens a PDF from the fast path. If that fails (e.g. "/proc/self/fd" not readable),
+    // copies the file into app cache and tries again. Password errors are passed on.
+    private fun loadPdf(path: String, uri: String?): PDDocument {
+        try {
+            return PDDocument.load(File(path), MemoryUsageSetting.setupTempFileOnly())
+        } catch (e: InvalidPasswordException) {
+            throw e
+        } catch (e: Exception) {
+            if (uri == null) throw e
+            val copy = File(cacheDir, "copy_${System.currentTimeMillis()}.pdf")
+            contentResolver.openInputStream(Uri.parse(uri))!!.use { input ->
+                copy.outputStream().use { input.copyTo(it, 1 shl 20) }
+            }
+            return PDDocument.load(copy, MemoryUsageSetting.setupTempFileOnly())
+        }
+    }
+
+    private fun doSplit(path: String, srcUri: String?, base: String, ranges: List<List<Int>>, folder: String?): Map<String, Any> {
         val start = System.currentTimeMillis()
         val parts = ArrayList<Map<String, Any>>()
         // Scratch file on disk, so big PDFs never sit fully in RAM.
-        PDDocument.load(File(path), MemoryUsageSetting.setupTempFileOnly()).use { src ->
+        loadPdf(path, srcUri).use { src ->
             for ((idx, r) in ranges.withIndex()) {
                 val from = r[0]; val to = r[1]
                 val out = PDDocument(MemoryUsageSetting.setupTempFileOnly())

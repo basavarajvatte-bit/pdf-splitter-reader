@@ -28,6 +28,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   PdfDocument? doc;
   List<PdfOutlineNode> outline = [];
   late String path = widget.file.path;
+  bool triedCopy = false; // true after we switched to a cached copy of the file
 
   @override
   void initState() {
@@ -124,7 +125,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
         errorBannerBuilder: (ctx, error, stack, ref) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('${tr('corrupt')}\n\n$error', textAlign: TextAlign.center),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${tr('corrupt')}\n\n$error', textAlign: TextAlign.center),
+                if (!triedCopy) ...[
+                  const SizedBox(height: 16),
+                  // Backup plan: open a copy of the file from app cache.
+                  FilledButton(
+                    onPressed: () async {
+                      final p = await Native.copyToCache(widget.file.uri);
+                      if (mounted) setState(() { path = p; triedCopy = true; });
+                    },
+                    child: Text(tr('retryCopy')),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),

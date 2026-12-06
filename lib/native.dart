@@ -61,14 +61,20 @@ class Native {
   /// Returns folder uri, or null if cancelled.
   static Future<String?> pickFolder() => _c.invokeMethod<String>('pickFolder');
 
+  /// Page count using the PDFBox engine (backup when the viewer cannot open the file).
+  static Future<int> pageCount(String path, String uri) async =>
+      (await _c.invokeMethod<int>('pageCount', {'path': path, 'uri': uri}))!;
+
   static Future<SplitResult> split({
     required String path,
+    String? uri,
     required String baseName,
     required List<List<int>> ranges,
     String? folderUri,
   }) async {
     final m = await _c.invokeMapMethod<String, dynamic>('split', {
       'path': path,
+      'uri': uri,
       'base': baseName,
       'ranges': ranges,
       'folder': folderUri,

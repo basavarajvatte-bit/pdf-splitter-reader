@@ -44,16 +44,23 @@ class _SplitScreenState extends State<SplitScreen> {
     setState(() { file = f; totalPages = 0; result = null; error = null; });
     try {
       // Only reads the page list, not the whole file.
-      PdfDocument doc;
+      int n;
       try {
-        doc = await PdfDocument.openFile(f.path,
-            passwordProvider: () => _askPassword());
+        PdfDocument doc;
+        try {
+          doc = await PdfDocument.openFile(f.path,
+              passwordProvider: () => _askPassword());
+        } catch (_) {
+          doc = await PdfDocument.openFile(await Native.copyToCache(f.uri),
+              passwordProvider: () => _askPassword());
+        }
+        n = doc.pages.length;
+        doc.dispose();
       } catch (_) {
-        doc = await PdfDocument.openFile(await Native.copyToCache(f.uri),
-            passwordProvider: () => _askPassword());
+        // Viewer engine failed: count pages with the splitter engine instead.
+        // If the splitter can read it, splitting still works.
+        n = await Native.pageCount(f.path, f.uri);
       }
-      final n = doc.pages.length;
-      doc.dispose();
       setState(() => totalPages = n);
     } catch (e) {
       setState(() => error = '${tr('corrupt')}\n$e');
@@ -132,7 +139,7 @@ class _SplitScreenState extends State<SplitScreen> {
     setState(() { busy = true; error = null; result = null; done = 0; total = r.length; });
     try {
       final res = await Native.split(
-          path: file!.path, baseName: base, ranges: r, folderUri: folderUri);
+          path: file!.path, uri: file!.uri, baseName: base, ranges: r, folderUri: folderUri);
       setState(() => result = res);
     } catch (e) {
       setState(() => error = '${tr('error')}: $e');
