@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to publish the download link (Release)
     steps:
       - uses: actions/checkout@v4
 
@@ -41,3 +43,11 @@ jobs:
         with:
           name: PDF-Splitter-Reader-APK
           path: app/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish APK to a fixed download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/app/outputs/flutter-apk/app-release.apk PDF-Splitter-Reader.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest PDF-Splitter-Reader.apk --title "PDF Splitter and Reader (latest)" --notes "Install this APK on your Android phone." --latest
