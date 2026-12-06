@@ -20,7 +20,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.27.4"   # older stable version that works with the PDF viewer library
+          flutter-version: "3.29.3"   # older stable version that works with the PDF viewer library
           channel: stable
 
       - name: Create base Flutter app and add our files
