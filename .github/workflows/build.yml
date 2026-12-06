@@ -32,13 +32,14 @@ jobs:
           cp android_overrides/MainActivity.kt "$(find app/android -name MainActivity.kt | head -1)"
           F="$(ls app/android/app/build.gradle.kts app/android/app/build.gradle 2>/dev/null | head -1)"
           sed -i 's/flutter\.minSdkVersion/29/' "$F"
+          sed -i 's/flutter\.ndkVersion/"27.0.12077973"/' "$F"
           printf '\ndependencies {\n    implementation("com.tom-roush:pdfbox-android:2.0.27.0")\n}\n' >> "$F"
 
       - name: Build APK
         run: |
           cd app
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --no-shrink
 
       - uses: actions/upload-artifact@v4
         with:
