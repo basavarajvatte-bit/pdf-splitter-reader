@@ -1,0 +1,43 @@
+name: Build APK
+
+on:
+  workflow_dispatch:   # lets you press a "Run workflow" button
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create base Flutter app and add our files
+        run: |
+          flutter create --org com.example --project-name pdf_splitter_reader app
+          rm -rf app/lib
+          cp -r lib app/lib
+          cp pubspec.yaml app/pubspec.yaml
+          cp android_overrides/MainActivity.kt "$(find app/android -name MainActivity.kt | head -1)"
+          F="$(ls app/android/app/build.gradle.kts app/android/app/build.gradle 2>/dev/null | head -1)"
+          sed -i 's/flutter\.minSdkVersion/29/' "$F"
+          printf '\ndependencies {\n    implementation("com.tom-roush:pdfbox-android:2.0.27.0")\n}\n' >> "$F"
+
+      - name: Build APK
+        run: |
+          cd app
+          flutter pub get
+          flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDF-Splitter-Reader-APK
+          path: app/build/app/outputs/flutter-apk/app-release.apk
